@@ -215,46 +215,37 @@ function startMqtt(api, attempt = 1) {
   else { clearTimeout(timer); startPolling(api); }
 }
 
-// ─── Protection Engine (20 طبقة) ───────────────────────────────────────────────
+// ─── Protection Engine: count only implemented, connected safeguards ─────────
 function startProtection(api) {
-  const layers = [
-    { mod: "./src/protection/stealth",          fn: "start" },
-    { mod: "./src/protection/keepAlive",        fn: "start" },
-    { mod: "./src/protection/mqttHealthCheck",  fn: "startHealthCheck" },
-    { mod: "./src/protection/outgoingThrottle", fn: "wrapSendMessage" },
-    { mod: "./src/protection/humanTyping",      fn: "wrapWithTyping" },
-    { mod: "./src/protection/naturalPresence",  fn: "start" },
-    { mod: "./src/protection/behaviorScheduler",fn: "start" },
-    { mod: "./src/protection/antiDetection",    fn: "start" },
-    { mod: "./src/protection/sessionRefresher", fn: "start" },
-    { mod: "./src/protection/humanReadReceipt", fn: "start" },
-    { mod: "./src/protection/scrollSimulator",  fn: "start" },
-    { mod: "./src/protection/reactionDelay",    fn: "start" },
-    { mod: "./src/protection/connectionJitter", fn: "start" },
-    { mod: "./src/protection/duplicateGuard",   fn: "start" },
-    { mod: "./src/protection/typingVariator",   fn: "start" },
-    { mod: "./src/protection/Uprotection",      fn: "start" },
-  ];
-  let active = 0;
-  for (const { mod, fn } of layers) {
+  const active = [];
+  const startLayer = (name, method, ...args) => {
     try {
-      const m = require(mod);
-      if (typeof m[fn] === "function") m[fn](api);
-      active++;
-    } catch (_) {}
-  }
-  log.ok("PROTECTION", `🛡️  ${active + 4}/20 طبقة حماية نشطة ✔`);
+      const mod = require(`./src/protection/${name}`);
+      if (typeof mod[method] !== "function") return;
+      const result = mod[method](...args);
+      if (result !== false) active.push(name);
+    } catch (error) {
+      log.warn("PROTECTION", `${name} لم يبدأ: ${error.message}`);
+    }
+  };
+
+  // Session-based stealth/presence simulation is intentionally not started.
+  startLayer("mqttHealthCheck", "startHealthCheck");
+  startLayer("outgoingThrottle", "wrapSendMessage", api);
+  startLayer("duplicateGuard", "start");
+  global._activeProtectionLayers = active.slice();
+  log.info("PROTECTION", `الحواجز الفعلية النشطة: ${active.length} — ${active.join(", ") || "لا شيء"}`);
 }
 
 function stopProtection() {
-  const stoppable = ["stealth", "keepAlive", "mqttHealthCheck"];
-  for (const name of stoppable) {
+  for (const name of ["mqttHealthCheck", "outgoingThrottle", "duplicateGuard", "keepAlive", "stealth"]) {
     try {
-      const m = require(`./src/protection/${name}`);
-      if (typeof m.stop === "function") m.stop();
-      if (typeof m.stopHealthCheck === "function") m.stopHealthCheck();
+      const mod = require(`./src/protection/${name}`);
+      if (typeof mod.stop === "function") mod.stop();
+      if (typeof mod.stopHealthCheck === "function") mod.stopHealthCheck();
     } catch (_) {}
   }
+  global._activeProtectionLayers = [];
 }
 
 // ─── Login lock ──────────────────────────────────────────────────────────────────
