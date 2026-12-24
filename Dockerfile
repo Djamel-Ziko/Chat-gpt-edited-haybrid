@@ -12,7 +12,8 @@ ENV PATH="/opt/venv/bin:$PATH"
 RUN pip install --no-cache-dir -r requirements.txt ./vendor/fbchat-v2
 RUN git clone --depth 1 https://github.com/mautrix/meta.git vendor/fbchat-v2/bridge-e2ee/meta \
  && cd vendor/fbchat-v2/bridge-e2ee \
- && go build -trimpath -ldflags='-s -w' -o /usr/local/bin/fbchat-bridge-e2ee .
+ && go mod tidy \
+ && go build -mod=readonly -trimpath -ldflags='-s -w' -o /usr/local/bin/fbchat-bridge-e2ee .
 ENV FBCHAT_E2EE_BIN=/usr/local/bin/fbchat-bridge-e2ee
 EXPOSE 8080
 CMD ["node", "index.js"]
