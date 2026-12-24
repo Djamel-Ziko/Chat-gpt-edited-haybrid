@@ -2,13 +2,13 @@ services:
   - type: web
     name: david-hybrid-fbchat-v2
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
       - key: DASHBOARD_PASSWORD
-        value: David2025
+        sync: false
       - key: FB_COOKIES
         sync: false
       - key: FB_EMAIL
@@ -20,20 +20,16 @@ services:
       - key: FB_ENABLE_E2EE
         value: "1"
       - key: FB_SESSION_FILE
-        value: /var/data/session.enc
+        value: /tmp/david-state/session.enc
       - key: FB_SESSION_KEY
         sync: false
       - key: FBCHAT_STATE_DIR
-        value: /var/data
+        value: /tmp/david-state
       - key: FB_ACCOUNT_FILE
-        value: /var/data/account.txt
+        value: /tmp/david-state/account.txt
       - key: XDG_CONFIG_HOME
-        value: /var/data/config
+        value: /tmp/david-state/config
       - key: DAVID_DATA_DIR
-        value: /var/data/data
+        value: /tmp/david-state/data
       - key: DAVID_DATABASE_DIR
-        value: /var/data/database
-    disk:
-      name: david-data
-      mountPath: /var/data
-      sizeGB: 1
+        value: /tmp/david-state/database
