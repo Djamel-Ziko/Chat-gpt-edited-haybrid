@@ -1,0 +1,11 @@
+node_modules
+.git
+.env
+account.txt
+*.sqlite
+*.log
+data
+database/data
+.state
+__pycache__
+*.pyc

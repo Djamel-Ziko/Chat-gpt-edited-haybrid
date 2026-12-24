@@ -1,0 +1,24 @@
+{
+  "name": "david-hybrid-fbchat-v2",
+  "version": "3.0.0",
+  "description": "DAVID Hybrid Messenger bot migrated to fbchat-v2",
+  "main": "index.js",
+  "scripts": {"start":"node index.js","dev":"node David.js"},
+  "engines": {"node": ">=20.0.0"},
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.104.2",
+    "@distube/ytdl-core": "^4.16.12",
+    "axios": "^1.19.0",
+    "body-parser": "^1.20.6",
+    "chalk": "^4.1.2",
+    "express": "^4.22.2",
+    "fs-extra": "^11.4.0",
+    "gradient-string": "^2.0.2",
+    "moment-timezone": "^0.5.48",
+    "socket.io": "^4.8.3",
+    "tough-cookie": "^5.1.2",
+    "yt-search": "^2.13.1"
+  },
+  "overrides": {"tar":"^7.4.3"},
+  "license":"UNLICENSED"
+}
