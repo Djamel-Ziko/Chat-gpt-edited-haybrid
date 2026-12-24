@@ -372,6 +372,14 @@ func (ds *DeviceStore) PutArchived(ctx context.Context, chat waTypes.JID, archiv
 	return unsupportedStoreOperation(ctx, "PutArchived")
 }
 
+func (ds *DeviceStore) PutWASARootSecretID(ctx context.Context, chat waTypes.JID, id waTypes.MessageID) error {
+	return unsupportedStoreOperation(ctx, "PutWASARootSecretID")
+}
+
+func (ds *DeviceStore) GetWASARootSecretID(ctx context.Context, chat waTypes.JID) (waTypes.MessageID, error) {
+	return "", unsupportedStoreOperation(ctx, "GetWASARootSecretID")
+}
+
 func (ds *DeviceStore) GetChatSettings(ctx context.Context, chat waTypes.JID) (waTypes.LocalChatSettings, error) {
 	return waTypes.LocalChatSettings{}, unsupportedStoreOperation(ctx, "GetChatSettings")
 }
