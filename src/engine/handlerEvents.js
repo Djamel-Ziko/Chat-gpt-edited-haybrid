@@ -5,22 +5,10 @@
 "use strict";
 
 const rateLimit = require("../protection/rateLimit");
-
-// ─── Anti-Duplicate Guard (منع معالجة نفس الرسالة مرتين) ───────────────────────
-const _processed = new Map();   // messageID → timestamp
-const DEDUP_TTL  = 60 * 1000;   // 60 ثانية
-setInterval(() => {
-  const now = Date.now();
-  for (const [k, ts] of _processed) {
-    if (now - ts > DEDUP_TTL) _processed.delete(k);
-  }
-}, 30 * 1000);
+const duplicateGuard = require("../protection/duplicateGuard");
 
 function isDuplicate(msgID) {
-  if (!msgID) return false;
-  if (_processed.has(msgID)) return true;
-  _processed.set(msgID, Date.now());
-  return false;
+  return duplicateGuard.isDuplicate(msgID);
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────────
