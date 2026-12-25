@@ -136,10 +136,6 @@ function login(cookieInput, opts, callback) {
         let connectedNotified=false;
         const normal=d=>{
           const mid=String(d.messageID||'');
-          if(mid && d.threadID) {
-            messageContexts.set(mid,{chatJid:String(d.threadID),senderJid:String(d.senderID||d.userID||''),isE2EE:false});
-            if(messageContexts.size>4096) messageContexts.delete(messageContexts.keys().next().value);
-          }
           if(typeof cb==='function') cb(null,{...d,type:'message',senderID:String(d.senderID||d.userID||''),threadID:String(d.threadID||d.replyToID||''),messageID:mid,body:d.body||'',timestamp:d.timestamp||Date.now(),attachments:d.attachments?.url?[{type:'photo',url:d.attachments.url,id:d.attachments.id}]:[]});
         };
         const secret=d=>{
