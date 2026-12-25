@@ -235,7 +235,7 @@ function startProtection(api) {
   };
 
   // Session-based stealth/presence simulation is intentionally not started.
-  startLayer("mqttHealthCheck", "startHealthCheck");
+  startLayer("mqttHealthCheck", "startHealthCheck", api);
   startLayer("outgoingThrottle", "wrapSendMessage", api);
   startLayer("duplicateGuard", "start");
   global._activeProtectionLayers = active.slice();
