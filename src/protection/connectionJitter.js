@@ -7,7 +7,6 @@
 "use strict";
 
 const disabledReason = "Randomized connection timing is not used; FB Chat V2 owns reconnect backoff.";
-
 function start() { return false; }
 function stop() { return false; }
 function wrapSendMessage() { return false; }
