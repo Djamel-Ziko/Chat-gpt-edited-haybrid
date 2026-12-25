@@ -72,10 +72,17 @@ function validToken(tok) {
   if (Date.now() > exp) { _tokens.delete(tok); return false; }
   return true;
 }
-// Fail closed: dashboard access is enabled only when a strong password is
-// supplied through the deployment environment. Never ship a default password.
+// Environment secret takes precedence. The config fallback is intentionally
+// supported for single-owner test deployments; do not use a weak password on a
+// public dashboard. Keep config.json private or replace this value before sharing.
 function getDashPwd() {
-  const value = process.env.DASHBOARD_PASSWORD;
+  let value = process.env.DASHBOARD_PASSWORD;
+  if (!value) {
+    try {
+      const localConfig = fs.readJsonSync(CONFIG_PATH);
+      value = localConfig?.dashboard?.password;
+    } catch (_) {}
+  }
   return typeof value === "string" && value.length >= 9 ? value : null;
 }
 function passwordMatches(supplied, configured) {
