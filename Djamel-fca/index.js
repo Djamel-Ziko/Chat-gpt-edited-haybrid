@@ -120,8 +120,8 @@ function login(cookieInput, opts, callback) {
         const p=rpc('sendMessage',{body,threadID:String(tid),replyToMessageID:msg?.replyToMessageID,replyToSenderJid:replyContext?.senderJid,attachmentPaths});
         return callbackify(p,cb);
       },
-      unsendMessage:(mid,cb)=>{ const ctx=messageContexts.get(String(mid)); return callbackify(rpc('unsendMessage',{messageID:String(mid),chatJid:ctx?.chatJid}),cb); },
-      setMessageReaction:(emoji,mid,cb)=>{ const ctx=messageContexts.get(String(mid)); return callbackify(rpc('setMessageReaction',{reaction:emoji,messageID:String(mid),chatJid:ctx?.chatJid,senderJid:ctx?.senderJid}),cb); },
+      unsendMessage:(mid,cb)=>{ const ctx=messageContexts.get(String(mid)); return callbackify(rpc('unsendMessage',{messageID:String(mid),chatJid:ctx?.isE2EE ? ctx.chatJid : undefined}),cb); },
+      setMessageReaction:(emoji,mid,cb)=>{ const ctx=messageContexts.get(String(mid)); return callbackify(rpc('setMessageReaction',{reaction:emoji,messageID:String(mid),chatJid:ctx?.isE2EE ? ctx.chatJid : undefined,senderJid:ctx?.isE2EE ? ctx.senderJid : undefined}),cb); },
       getUserInfo:(ids,cb)=>callbackify(rpc('getUserInfo',{userID:ids}),cb),
       getThreadInfo:getThreadInfoCached,
       getThreadInfoByID:getThreadInfoCached,
@@ -131,7 +131,7 @@ function login(cookieInput, opts, callback) {
       changeNickname:(nickname,tid,userID,cb)=>callbackify(rpc('setNickname',{threadID:String(tid),userID:String(userID),nickname}),cb),
       addAdmin:(tid,userID,cb)=>callbackify(rpc('addAdmin',{threadID:String(tid),userID:String(userID)}),cb),
       removeAdmin:(tid,userID,cb)=>callbackify(rpc('removeAdmin',{threadID:String(tid),userID:String(userID)}),cb),
-      editMessage:(mid,text,cb)=>{ const ctx=messageContexts.get(String(mid)); return callbackify(rpc('editMessage',{messageID:String(mid),text,chatJid:ctx?.chatJid}),cb); },
+      editMessage:(mid,text,cb)=>{ const ctx=messageContexts.get(String(mid)); return callbackify(rpc('editMessage',{messageID:String(mid),text,chatJid:ctx?.isE2EE ? ctx.chatJid : undefined}),cb); },
       listenMqtt:(cb)=>{
         let connectedNotified=false;
         const normal=d=>{
