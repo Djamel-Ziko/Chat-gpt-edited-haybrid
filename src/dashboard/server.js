@@ -72,10 +72,18 @@ function validToken(tok) {
   if (Date.now() > exp) { _tokens.delete(tok); return false; }
   return true;
 }
-// Password intentionally fixed by the project owner for identical access on
-// Render and Railway. Keep the value synchronized with the dashboard guide.
-const DASHBOARD_PASSWORD = "David2025";
-function getDashPwd() { return DASHBOARD_PASSWORD; }
+// Fail closed: dashboard access is enabled only when a strong password is
+// supplied through the deployment environment. Never ship a default password.
+function getDashPwd() {
+  const value = process.env.DASHBOARD_PASSWORD;
+  return typeof value === "string" && value.length >= 12 ? value : null;
+}
+function passwordMatches(supplied, configured) {
+  if (!configured || typeof supplied !== "string") return false;
+  const candidate = Buffer.from(supplied, "utf8");
+  const expected = Buffer.from(configured, "utf8");
+  return candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected);
+}
 
 // ── Live log interceptor ──────────────────────────────────────────────────────
 function interceptLogs() {
@@ -179,11 +187,16 @@ function startDashboard(port = 5000) {
   app.post("/api/login", (req, res) => {
     const { password } = req.body;
     const configuredPassword = getDashPwd();
-    if (password === configuredPassword) {
+    if (passwordMatches(password, configuredPassword)) {
       const tok = genToken();
       res.json({ ok: true, token: tok });
     } else {
-      res.json({ ok: false, error: "كلمة السر خاطئة" });
+      res.status(configuredPassword ? 401 : 503).json({
+        ok: false,
+        error: configuredPassword
+          ? "كلمة السر خاطئة"
+          : "لوحة التحكم معطلة حتى تضبط DASHBOARD_PASSWORD (12 حرفاً على الأقل) في إعدادات الخدمة."
+      });
     }
   });
   app.post("/api/logout", auth, (req, res) => {
