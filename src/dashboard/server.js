@@ -151,7 +151,7 @@ function getStats() {
     botName:       global.GoatBot?.config?.botName || "DAVID V1",
     memMB:         +(mem.heapUsed / 1048576).toFixed(1),
     prefix:        global.GoatBot?.config?.prefix || "/",
-    protection:    20,
+    protection:    global._activeProtectionLayers?.length || 0,
     online:        !!global.GoatBot?.fcaApi && !!global.GoatBot?.botID,
   };
 }
@@ -174,7 +174,7 @@ function startDashboard(port = 5000) {
   app.use(express.static(path.join(__dirname, "public")));
 
   // ── Health check (Railway / Render / Heroku) ─────────────────────────────────
-  app.get("/health", (_, res) => res.json({ ok: true, status: "running", ts: Date.now() }));
+  app.get("/health", (_, res) => res.json({ ok: true, service: "david-dashboard", status: "running", botOnline: !!global.GoatBot?.fcaApi && !!global.GoatBot?.botID, ts: Date.now() }));
   app.get("/ping",   (_, res) => res.send("pong"));
 
   // ── CORS & headers ──────────────────────────────────────────────────────────
