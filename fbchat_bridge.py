@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """JSON-lines adapter: DAVID Node runtime -> fbchat-v2 (async Python API)."""
 from __future__ import annotations
-import asyncio, json, os, sys, signal, threading
+import asyncio, json, os, sys, signal, threading, time
 from pathlib import Path
 from typing import Any
 
@@ -95,16 +95,16 @@ async def start_listener() -> None:
     listener_pump_task = asyncio.create_task(pump())
 
 
-async def start_e2ee() -> None:
+async def start_e2ee(*, require_e2ee: bool = True) -> None:
     global e2ee_listener, e2ee_task
     if session is None: raise RuntimeError('Not authenticated')
     if e2ee_task and not e2ee_task.done():
         ready = await asyncio.to_thread(
             e2ee_listener.wait_until_connected,
             e2ee_listener.startup_timeout,
-            require_e2ee=True,
+            require_e2ee=require_e2ee,
         )
-        if not ready: raise TimeoutError('FB Chat V2 E2EE listener is not ready yet.')
+        if not ready: raise TimeoutError('FB Chat V2 listener is not ready yet.')
         return
     if e2ee_task and e2ee_task.done():
         try: e2ee_task.result()
@@ -128,11 +128,11 @@ async def start_e2ee() -> None:
         ready = await asyncio.to_thread(
             e2ee_listener.wait_until_connected,
             e2ee_listener.startup_timeout,
-            require_e2ee=True,
+            require_e2ee=require_e2ee,
         )
         if not ready:
             if e2ee_task.done(): e2ee_task.result()
-            raise TimeoutError('FB Chat V2 E2EE handshake did not become ready.')
+            raise TimeoutError('FB Chat V2 listener did not become ready.')
     except Exception:
         try: e2ee_listener.stop()
         except Exception: pass
@@ -201,6 +201,26 @@ async def dispatch(method: str, args: dict[str, Any]) -> Any:
             return await e2ee_listener.actions.send_e2ee_reaction(str(args['chatJid']), str(args.get('messageID') or ''), str(args.get('senderJid') or ''), str(args.get('reaction') or '👍'))
         await _reactions.func(session, 'add', str(args.get('messageID') or ''), str(args.get('reaction') or '👍'))
         return {'success':True}
+    if method == 'sendTypingIndicator':
+        await start_e2ee(require_e2ee=False)
+        target = str(args.get('threadID') or '')
+        is_typing = bool(args.get('isTyping', True))
+        if '@' in target:
+            return await e2ee_listener.actions.send_e2ee_typing(target, is_typing)
+        if not target.isdigit() or int(target) <= 0:
+            raise ValueError('threadID must be a positive numeric ID or E2EE chat JID.')
+        return await e2ee_listener.actions.send_typing_indicator(
+            int(target), is_typing, is_group=bool(args.get('isGroup', False)), thread_type=1
+        )
+    if method == 'markAsRead':
+        target = str(args.get('threadID') or '')
+        if '@' in target:
+            raise NotImplementedError('Read receipts are not supported for E2EE threads by this FB Chat V2 API.')
+        if not target.isdigit() or int(target) <= 0:
+            raise ValueError('threadID must be a positive numeric ID.')
+        await start_e2ee(require_e2ee=False)
+        watermark = args.get('watermarkTimestamp') or int(time.time() * 1000)
+        return await e2ee_listener.actions.mark_read(int(target), int(watermark))
     if method == 'sendE2EEMessage':
         if not e2ee_listener or (e2ee_task and e2ee_task.done()): await start_e2ee()
         return await e2ee_listener.send_e2ee_message(str(args['chatJid']), str(args.get('body') or ''), str(args.get('replyToID') or ''), str(args.get('replyToSenderJid') or ''))
@@ -219,7 +239,19 @@ async def dispatch(method: str, args: dict[str, Any]) -> Any:
         return {uid: {'name': record.get('nameUser'), **record}} if isinstance(record,dict) and not record.get('error') else {uid: record}
     if method in ('getThreadInfo','getThreadList'):
         from fbchat_v2._features._thread import _all_thread_data as threads_api
-        result=await threads_api.func(session)
+        limit = 50
+        cursor = None
+        tags = ['INBOX']
+        if method == 'getThreadList':
+            try:
+                limit = int(args.get('limit') or 50)
+            except (TypeError, ValueError):
+                raise ValueError('Thread list limit must be an integer from 1 to 50.')
+            cursor = args.get('cursor')
+            requested_tags = args.get('tags')
+            if isinstance(requested_tags, list) and requested_tags:
+                tags = requested_tags
+        result=await threads_api.func(session, limit=limit, before=cursor, tags=tags)
         batch=threads_api._parse_graphqlbatch_response(result.get('dataGet','{}'))
         nodes=threads_api._message_threads(batch).get('nodes')
         records=[]
@@ -236,8 +268,15 @@ async def dispatch(method: str, args: dict[str, Any]) -> Any:
             for admin in thread.get('thread_admins') or []:
                 admin_id=(admin or {}).get('id') if isinstance(admin,dict) else None
                 if admin_id is not None: admins.append(str(admin_id))
-            records.append({'threadID':str(thread_id),'id':str(thread_id),'name':thread.get('name') or '', 'threadName':thread.get('name') or '', 'participantIDs':participant_ids,'adminIDs':admins,'emoji':(thread.get('customization_info') or {}).get('emoji'), 'isGroup':len(participant_ids)>2})
-        if method == 'getThreadList': return records
+            last_message = thread.get('last_message') or {}
+            last_nodes = last_message.get('nodes') or []
+            timestamp = None
+            if last_nodes and isinstance(last_nodes[0], dict):
+                timestamp = last_nodes[0].get('timestamp_precise')
+            if timestamp is None:
+                timestamp = thread.get('updated_time_precise') or thread.get('timestamp')
+            records.append({'threadID':str(thread_id),'id':str(thread_id),'name':thread.get('name') or '', 'threadName':thread.get('name') or '', 'participantIDs':participant_ids,'adminIDs':admins,'emoji':(thread.get('customization_info') or {}).get('emoji'), 'isGroup':len(participant_ids)>2, 'timestamp':timestamp})
+        if method == 'getThreadList': return records[:limit]
         wanted=str(args.get('threadID'))
         for record in records:
             if record['threadID']==wanted: return record

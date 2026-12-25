@@ -1310,7 +1310,7 @@ public class MainActivity extends AppCompatActivity {
             {"3️⃣  إنشاء مشروع جديد",
              "في Railway: New Project → Deploy from GitHub Repo\nاختر: castrolmocro/divid-apk"},
             {"4️⃣  إضافة المتغيرات",
-             "في Railway → Variables أضف:\nNODE_ENV=production\nPORT=3000\nDASHBOARD_PASSWORD=David2025"},
+             "في Railway → Variables أضف:\nNODE_ENV=production\nPORT=3000\nDASHBOARD_PASSWORD=YOUR_STRONG_PASSWORD"},
             {"5️⃣  ضبط الرابط هنا",
              "بعد النشر ستحصل على رابط مثل:\nhttps://your-project.railway.app\nأدخله في إعدادات التطبيق."},
             {"💡 Railway مجاناً",

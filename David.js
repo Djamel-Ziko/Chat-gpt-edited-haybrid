@@ -130,6 +130,8 @@ function onEvent(api, event) {
         _threadContextCache.set(String(event.threadID), { ts: Date.now(), info });
         event.participantIDs = info.participantIDs || [];
         event.adminIDs = info.adminIDs || [];
+        event.isGroup = Boolean(info.isGroup);
+        event.threadName = info.name || info.threadName || event.threadName;
       }
       dispatch();
     });
@@ -180,13 +182,17 @@ function startMqtt(api, attempt = 1) {
   if (typeof api.on === "function") {
     const connectionHandler = state => {
       const status = String(state?.state || state?.status || "").toLowerCase();
+      const io = getIO();
       if (["connected", "ready", "online"].includes(status) && !mqttOk) {
         mqttOk = true;
         clearTimeout(timer);
         global._listenTimer = null;
         log.ok("FBCHAT MQTT", `متصل ✔ — UID: ${chalk.bold.green(api.getCurrentUserID())}`);
-        const io = getIO();
         if (io) io.emit("bot-status", { status: "online", uid: api.getCurrentUserID() });
+      } else if (["starting", "reconnecting"].includes(status)) {
+        if (io) io.emit("bot-status", { status: "connecting", uid: api.getCurrentUserID(), message: state?.reason || "MQTT reconnecting" });
+      } else if (["fatal", "auth_required"].includes(status)) {
+        if (io) io.emit("bot-status", { status: "offline", uid: api.getCurrentUserID(), message: state?.reason || status });
       }
     };
     global._connectionHandler = connectionHandler;
@@ -198,6 +204,7 @@ function startMqtt(api, attempt = 1) {
       const msg = String(err.error || err.message || err.type || err);
       log.warn("MQTT", `${msg} (${attempt}/${MAX})`);
       if (attempt < MAX) setTimeout(() => startMqtt(api, attempt + 1), Math.min(attempt * 8000, 40000));
+      else if (api.transport === "fbchat-v2") log.error("MQTT", "فشل بدء مستمع fbchat-v2؛ لن يتم تشغيل مستمع FCA قديم بالتوازي.");
       else startPolling(api);
       return;
     }
@@ -212,49 +219,44 @@ function startMqtt(api, attempt = 1) {
     onEvent(api, event);
   });
   if (stop) global._currentListener = stop;
-  else { clearTimeout(timer); startPolling(api); }
+  else {
+    clearTimeout(timer);
+    if (api.transport === "fbchat-v2") log.error("MQTT", "واجهة fbchat-v2 لم تُرجع دالة إيقاف المستمع؛ لم يتم تشغيل fallback مكرر.");
+    else startPolling(api);
+  }
 }
 
-// ─── Protection Engine (20 طبقة) ───────────────────────────────────────────────
+// ─── Protection Engine: count only implemented, connected safeguards ─────────
 function startProtection(api) {
-  const layers = [
-    { mod: "./src/protection/stealth",          fn: "start" },
-    { mod: "./src/protection/keepAlive",        fn: "start" },
-    { mod: "./src/protection/mqttHealthCheck",  fn: "startHealthCheck" },
-    { mod: "./src/protection/outgoingThrottle", fn: "wrapSendMessage" },
-    { mod: "./src/protection/humanTyping",      fn: "wrapWithTyping" },
-    { mod: "./src/protection/naturalPresence",  fn: "start" },
-    { mod: "./src/protection/behaviorScheduler",fn: "start" },
-    { mod: "./src/protection/antiDetection",    fn: "start" },
-    { mod: "./src/protection/sessionRefresher", fn: "start" },
-    { mod: "./src/protection/humanReadReceipt", fn: "start" },
-    { mod: "./src/protection/scrollSimulator",  fn: "start" },
-    { mod: "./src/protection/reactionDelay",    fn: "start" },
-    { mod: "./src/protection/connectionJitter", fn: "start" },
-    { mod: "./src/protection/duplicateGuard",   fn: "start" },
-    { mod: "./src/protection/typingVariator",   fn: "start" },
-    { mod: "./src/protection/Uprotection",      fn: "start" },
-  ];
-  let active = 0;
-  for (const { mod, fn } of layers) {
+  const active = [];
+  const startLayer = (name, method, ...args) => {
     try {
-      const m = require(mod);
-      if (typeof m[fn] === "function") m[fn](api);
-      active++;
-    } catch (_) {}
-  }
-  log.ok("PROTECTION", `🛡️  ${active + 4}/20 طبقة حماية نشطة ✔`);
+      const mod = require(`./src/protection/${name}`);
+      if (typeof mod[method] !== "function") return;
+      const result = mod[method](...args);
+      if (result !== false) active.push(name);
+    } catch (error) {
+      log.warn("PROTECTION", `${name} لم يبدأ: ${error.message}`);
+    }
+  };
+
+  // Session-based stealth/presence simulation is intentionally not started.
+  startLayer("mqttHealthCheck", "startHealthCheck", api);
+  startLayer("outgoingThrottle", "wrapSendMessage", api);
+  startLayer("duplicateGuard", "start");
+  global._activeProtectionLayers = active.slice();
+  log.info("PROTECTION", `الحواجز الفعلية النشطة: ${active.length} — ${active.join(", ") || "لا شيء"}`);
 }
 
 function stopProtection() {
-  const stoppable = ["stealth", "keepAlive", "mqttHealthCheck"];
-  for (const name of stoppable) {
+  for (const name of ["mqttHealthCheck", "outgoingThrottle", "duplicateGuard", "keepAlive", "stealth"]) {
     try {
-      const m = require(`./src/protection/${name}`);
-      if (typeof m.stop === "function") m.stop();
-      if (typeof m.stopHealthCheck === "function") m.stopHealthCheck();
+      const mod = require(`./src/protection/${name}`);
+      if (typeof mod.stop === "function") mod.stop();
+      if (typeof mod.stopHealthCheck === "function") mod.stopHealthCheck();
     } catch (_) {}
   }
+  global._activeProtectionLayers = [];
 }
 
 // ─── Login lock ──────────────────────────────────────────────────────────────────
@@ -312,6 +314,9 @@ async function startBot() {
     global.GoatBot.botID = uid;
     global.api = api;
 
+    // Start monitors and bounded send safeguards before MQTT can emit state events.
+    startProtection(api);
+
     // ابدأ الاستقبال من listener MQTT الرسمي داخل FB Chat V2.
     startMqtt(api);
     if (process.env.FB_ENABLE_E2EE === "1") {
@@ -326,8 +331,7 @@ async function startBot() {
     } catch (_) {}
     log.ok("LOGIN", `تم تسجيل الدخول عبر FB Chat V2 — UID: ${chalk.bold.green(uid)}`);
     releaseLoginLock();
-    startProtection(api);
-    if (io) io.emit("bot-status", { status: "online", uid, botName, prefix: config.prefix || "/", commands: global.GoatBot.commands.size });
+    if (io) io.emit("bot-status", { status: "connecting", uid, botName, prefix: config.prefix || "/", commands: global.GoatBot.commands.size });
   } catch (err) {
     log.error("LOGIN", `FB Chat V2: ${err.message || String(err)}`);
     if (io) io.emit("bot-status", { status: "offline", message: err.message || "فشل تسجيل الدخول" });
