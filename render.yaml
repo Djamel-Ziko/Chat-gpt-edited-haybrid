@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: david-hybrid-fbchat-v2
+    name: Chat-gpt-edited-haybrid
     runtime: docker
     plan: free
     healthCheckPath: /health
