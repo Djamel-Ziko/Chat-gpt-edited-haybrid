@@ -46,7 +46,7 @@ function start() {
   stableTimer = setTimeout(() => {
     restarts = 0;
     currentDelay = BASE_DELAY_MS;
-    log("البوت مستقر — تم إعادة تعيين العداد");
+    log("عملية DAVID ظلت تعمل 10 دقائق؛ تم إعادة تعيين عداد إعادة تشغيل العملية.");
   }, RESET_STABLE_MS);
 
   child.on("exit", (code, signal) => {
