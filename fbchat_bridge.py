@@ -128,7 +128,7 @@ async def start_e2ee(*, require_e2ee: bool = True) -> None:
         ready = await asyncio.to_thread(
             e2ee_listener.wait_until_connected,
             e2ee_listener.startup_timeout,
-            require_e2ee=True,
+            require_e2ee=require_e2ee,
         )
         if not ready:
             if e2ee_task.done(): e2ee_task.result()
@@ -202,8 +202,7 @@ async def dispatch(method: str, args: dict[str, Any]) -> Any:
         await _reactions.func(session, 'add', str(args.get('messageID') or ''), str(args.get('reaction') or '👍'))
         return {'success':True}
     if method == 'sendTypingIndicator':
-        if not e2ee_listener or (e2ee_task and e2ee_task.done()): await start_e2ee(require_e2ee=False)
-        else: await start_e2ee(require_e2ee=False)
+        await start_e2ee(require_e2ee=False)
         target = str(args.get('threadID') or '')
         is_typing = bool(args.get('isTyping', True))
         if '@' in target:
