@@ -182,13 +182,17 @@ function startMqtt(api, attempt = 1) {
   if (typeof api.on === "function") {
     const connectionHandler = state => {
       const status = String(state?.state || state?.status || "").toLowerCase();
+      const io = getIO();
       if (["connected", "ready", "online"].includes(status) && !mqttOk) {
         mqttOk = true;
         clearTimeout(timer);
         global._listenTimer = null;
         log.ok("FBCHAT MQTT", `متصل ✔ — UID: ${chalk.bold.green(api.getCurrentUserID())}`);
-        const io = getIO();
         if (io) io.emit("bot-status", { status: "online", uid: api.getCurrentUserID() });
+      } else if (["starting", "reconnecting"].includes(status)) {
+        if (io) io.emit("bot-status", { status: "connecting", uid: api.getCurrentUserID(), message: state?.reason || "MQTT reconnecting" });
+      } else if (["fatal", "auth_required"].includes(status)) {
+        if (io) io.emit("bot-status", { status: "offline", uid: api.getCurrentUserID(), message: state?.reason || status });
       }
     };
     global._connectionHandler = connectionHandler;
@@ -327,7 +331,7 @@ async function startBot() {
     } catch (_) {}
     log.ok("LOGIN", `تم تسجيل الدخول عبر FB Chat V2 — UID: ${chalk.bold.green(uid)}`);
     releaseLoginLock();
-    if (io) io.emit("bot-status", { status: "online", uid, botName, prefix: config.prefix || "/", commands: global.GoatBot.commands.size });
+    if (io) io.emit("bot-status", { status: "connecting", uid, botName, prefix: config.prefix || "/", commands: global.GoatBot.commands.size });
   } catch (err) {
     log.error("LOGIN", `FB Chat V2: ${err.message || String(err)}`);
     if (io) io.emit("bot-status", { status: "offline", message: err.message || "فشل تسجيل الدخول" });
