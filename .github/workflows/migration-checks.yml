@@ -1,0 +1,42 @@
+name: Migration checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Check JavaScript syntax
+        run: |
+          node --check David.js
+          node --check Djamel-fca/index.js
+          node --check src/dashboard/server.js
+          find src -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Test bot safeguards
+        run: node --test tests/*.test.js
+
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install FB Chat V2 and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pytest pytest-asyncio
+          python -m pip install --no-deps ./vendor/fbchat-v2
+      - name: Check Python syntax
+        run: python -m compileall -q fbchat_bridge.py vendor/fbchat-v2/src
+      - name: Test FB Chat V2 thread API
+        run: pytest -q vendor/fbchat-v2/tests/test_thread_responses.py vendor/fbchat-v2/tests/test_thread_query_params.py
