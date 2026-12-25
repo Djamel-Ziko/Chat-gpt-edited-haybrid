@@ -7,7 +7,6 @@
 "use strict";
 
 const disabledReason = "FB Chat V2 session storage persists encrypted state but exposes no safe forced-refresh API.";
-
 function start() { return false; }
 function stop() { return false; }
 function wrapSendMessage() { return false; }
