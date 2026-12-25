@@ -24,7 +24,7 @@
   },
   "dashboard": {
     "port": 8080,
-    "password": ""
+    "password": "David2025"
   },
   "stealth": {
     "enable": true,
