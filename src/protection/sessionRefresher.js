@@ -1,12 +1,17 @@
 /**
- * DAVID V1 — sessionRefresher Protection Layer
- * Copyright © 2025 DJAMEL
- * Non-blocking stub — always safe, never crashes
+ * DAVID — sessionRefresher module.
+ * This legacy module is retained for compatibility but intentionally disabled.
+ * Implemented reliability controls live in duplicateGuard, outgoingThrottle,
+ * rateLimit, and mqttHealthCheck.
  */
 "use strict";
-let _active = false, _api = null;
-function start(api)         { try { _active = true; _api = api; } catch(_) {} }
-function stop()             { try { _active = false; _api = null; } catch(_) {} }
-function wrapSendMessage(a) { try { start(a); } catch(_) {} }
-function wrapWithTyping(a)  { try { start(a); } catch(_) {} }
-module.exports = { start, stop, wrapSendMessage, wrapWithTyping, isActive: () => _active };
+
+const disabledReason = "FB Chat V2 session storage persists encrypted state but exposes no safe forced-refresh API.";
+
+function start() { return false; }
+function stop() { return false; }
+function wrapSendMessage() { return false; }
+function wrapWithTyping() { return false; }
+function isActive() { return false; }
+
+module.exports = { start, stop, wrapSendMessage, wrapWithTyping, isActive, disabledReason };
