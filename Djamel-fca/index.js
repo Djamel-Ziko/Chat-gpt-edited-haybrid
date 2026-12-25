@@ -16,6 +16,7 @@ let child, seq = 0, uid = '', loggedIn = false, sessionCookies = [];
 const pending = new Map();
 const threadInfoCache = new Map();
 const messageContexts = new Map();
+const typingTimers = new Map();
 const ROOT = path.resolve(__dirname, '..');
 const PYTHON = process.env.PYTHON || 'python3';
 
@@ -103,6 +104,7 @@ function login(cookieInput, opts, callback) {
   }).then(result => {
     uid=String(result.uid||''); sessionCookies=Array.isArray(result.cookies)?result.cookies:[]; loggedIn=true;
     const api = {
+      transport: 'fbchat-v2',
       getCurrentUserID:()=>uid, getUID:()=>uid,
       getAppState:()=>sessionCookies.slice(),
       sendMessage:(msg,tid,cb)=>{
@@ -130,16 +132,60 @@ function login(cookieInput, opts, callback) {
       addAdmin:(tid,userID,cb)=>callbackify(rpc('addAdmin',{threadID:String(tid),userID:String(userID)}),cb),
       removeAdmin:(tid,userID,cb)=>callbackify(rpc('removeAdmin',{threadID:String(tid),userID:String(userID)}),cb),
       editMessage:(mid,text,cb)=>{ const ctx=messageContexts.get(String(mid)); return callbackify(rpc('editMessage',{messageID:String(mid),text,chatJid:ctx?.chatJid}),cb); },
-      listenMqtt:(cb)=>{ rpc('startListener').catch(e=>emitter.emit('bridge-error',e)); const normal=d=>{ if(typeof cb==='function') cb(null,{...d,type:'message',senderID:String(d.senderID||d.userID||''),threadID:String(d.threadID||d.replyToID||''),messageID:String(d.messageID||''),body:d.body||'',timestamp:d.timestamp||Date.now(),attachments:d.attachments?.url?[{type:'photo',url:d.attachments.url,id:d.attachments.id}]:[]}); }; const secret=d=>{ const x=d?.data||d; const mid=String(x.id||''); const chatJid=String(x.chatJid||''); const senderJid=String(x.senderJid||x.senderId||''); if(mid){ messageContexts.set(mid,{chatJid,senderJid,isE2EE:true}); if(messageContexts.size>4096) messageContexts.delete(messageContexts.keys().next().value); } if(typeof cb==='function') cb(null,{type:'message',body:x.text||'',senderID:senderJid.split(':')[0].split('@')[0],senderJid,threadID:chatJid,messageID:mid,isE2EE:true}); }; emitter.on('message',normal); emitter.on('e2ee',secret); return ()=>{emitter.off('message',normal);emitter.off('e2ee',secret);rpc('stopListener').catch(()=>{});}; },
+      listenMqtt:(cb)=>{
+        let connectedNotified=false;
+        const normal=d=>{
+          const mid=String(d.messageID||'');
+          if(mid && d.threadID) {
+            messageContexts.set(mid,{chatJid:String(d.threadID),senderJid:String(d.senderID||d.userID||''),isE2EE:false});
+            if(messageContexts.size>4096) messageContexts.delete(messageContexts.keys().next().value);
+          }
+          if(typeof cb==='function') cb(null,{...d,type:'message',senderID:String(d.senderID||d.userID||''),threadID:String(d.threadID||d.replyToID||''),messageID:mid,body:d.body||'',timestamp:d.timestamp||Date.now(),attachments:d.attachments?.url?[{type:'photo',url:d.attachments.url,id:d.attachments.id}]:[]});
+        };
+        const secret=d=>{
+          const x=d?.data||d; const mid=String(x.id||''); const chatJid=String(x.chatJid||''); const senderJid=String(x.senderJid||x.senderId||'');
+          if(mid){ messageContexts.set(mid,{chatJid,senderJid,isE2EE:true}); if(messageContexts.size>4096) messageContexts.delete(messageContexts.keys().next().value); }
+          if(typeof cb==='function') cb(null,{type:'message',body:x.text||'',senderID:senderJid.split(':')[0].split('@')[0],senderJid,threadID:chatJid,messageID:mid,isE2EE:true,timestamp:x.timestamp||Date.now()});
+        };
+        const connection=state=>{
+          emitter.emit('connection-state',state);
+          if(!connectedNotified && String(state?.state||'').toLowerCase()==='connected') {
+            connectedNotified=true;
+            if(typeof cb==='function') cb(null,{type:'connection',connectionState:state});
+          }
+        };
+        emitter.on('message',normal); emitter.on('e2ee',secret); emitter.on('connection',connection);
+        rpc('startListener').catch(error=>{
+          emitter.emit('bridge-error',error);
+          if(!connectedNotified && typeof cb==='function') cb(error,null);
+        });
+        return ()=>{
+          emitter.off('message',normal); emitter.off('e2ee',secret); emitter.off('connection',connection);
+          for(const [key,timer] of typingTimers){ clearTimeout(timer); typingTimers.delete(key); }
+          rpc('stopListener').catch(()=>{});
+        };
+      },
       listen:(cb)=>api.listenMqtt(cb),
-      sendTypingIndicator:(_tid,cb)=>{ if(cb) cb(); return ()=>{}; },
+      sendTypingIndicator:(threadID,cb)=>{
+        const target=String(threadID);
+        const start=rpc('sendTypingIndicator',{threadID:target,isTyping:true});
+        start.then(()=>{
+          const previous=typingTimers.get(target); if(previous) clearTimeout(previous);
+          const timer=setTimeout(()=>{
+            rpc('sendTypingIndicator',{threadID:target,isTyping:false}).catch(()=>{});
+            typingTimers.delete(target);
+          },3500);
+          timer.unref?.(); typingTimers.set(target,timer);
+        }).catch(()=>{});
+        return callbackify(start,cb);
+      },
       addUserToGroup:(userID,threadID,cb)=>callbackify(Promise.reject(new Error('FB Chat V2 source does not expose participant-add API; operation disabled rather than emulated unsafely.')),cb),
       removeUserFromGroup:(userID,threadID,cb)=>callbackify(Promise.reject(new Error('FB Chat V2 source does not expose participant-remove API; operation disabled rather than emulated unsafely.')),cb),
       changeGroupImage:(_stream,_threadID,cb)=>callbackify(Promise.reject(new Error('Group photo mutation is not exposed by this FB Chat V2 source.')),cb),
       setGroupImage:(_stream,_threadID,cb)=>callbackify(Promise.reject(new Error('Group photo mutation is not exposed by this FB Chat V2 source.')),cb),
       changeAvatar:(_stream,_a,_b,cb)=>callbackify(Promise.reject(new Error('Profile photo mutation is not exposed by this FB Chat V2 source.')),cb),
       deleteThread:(_threadID,cb)=>callbackify(Promise.reject(new Error('Thread deletion is not exposed by this FB Chat V2 source.')),cb),
-      markAsRead:(_threadID,cb)=>{ if(cb) cb(new Error('Read-receipt mutation is not exposed by FB Chat V2.')); },
+      markAsRead:(threadID,cb)=>callbackify(rpc('markAsRead',{threadID:String(threadID),watermarkTimestamp:Date.now()}),cb),
       sendMessageHuman:async(msg,tid,cb)=>{await simulateTyping(api,tid,calcTypingDelay(msg?.body||msg));return api.sendMessage(msg,tid,cb);},
       getThreadInfoCached:(tid)=>getThreadInfoCached(tid),
       david: {
