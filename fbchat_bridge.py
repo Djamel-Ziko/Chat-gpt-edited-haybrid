@@ -95,16 +95,16 @@ async def start_listener() -> None:
     listener_pump_task = asyncio.create_task(pump())
 
 
-async def start_e2ee() -> None:
+async def start_e2ee(*, require_e2ee: bool = True) -> None:
     global e2ee_listener, e2ee_task
     if session is None: raise RuntimeError('Not authenticated')
     if e2ee_task and not e2ee_task.done():
         ready = await asyncio.to_thread(
             e2ee_listener.wait_until_connected,
             e2ee_listener.startup_timeout,
-            require_e2ee=True,
+            require_e2ee=require_e2ee,
         )
-        if not ready: raise TimeoutError('FB Chat V2 E2EE listener is not ready yet.')
+        if not ready: raise TimeoutError('FB Chat V2 listener is not ready yet.')
         return
     if e2ee_task and e2ee_task.done():
         try: e2ee_task.result()
@@ -132,7 +132,7 @@ async def start_e2ee() -> None:
         )
         if not ready:
             if e2ee_task.done(): e2ee_task.result()
-            raise TimeoutError('FB Chat V2 E2EE handshake did not become ready.')
+            raise TimeoutError('FB Chat V2 listener did not become ready.')
     except Exception:
         try: e2ee_listener.stop()
         except Exception: pass
@@ -202,7 +202,8 @@ async def dispatch(method: str, args: dict[str, Any]) -> Any:
         await _reactions.func(session, 'add', str(args.get('messageID') or ''), str(args.get('reaction') or '👍'))
         return {'success':True}
     if method == 'sendTypingIndicator':
-        if not e2ee_listener or (e2ee_task and e2ee_task.done()): await start_e2ee()
+        if not e2ee_listener or (e2ee_task and e2ee_task.done()): await start_e2ee(require_e2ee=False)
+        else: await start_e2ee(require_e2ee=False)
         target = str(args.get('threadID') or '')
         is_typing = bool(args.get('isTyping', True))
         if '@' in target:
@@ -218,7 +219,7 @@ async def dispatch(method: str, args: dict[str, Any]) -> Any:
             raise NotImplementedError('Read receipts are not supported for E2EE threads by this FB Chat V2 API.')
         if not target.isdigit() or int(target) <= 0:
             raise ValueError('threadID must be a positive numeric ID.')
-        if not e2ee_listener or (e2ee_task and e2ee_task.done()): await start_e2ee()
+        await start_e2ee(require_e2ee=False)
         watermark = args.get('watermarkTimestamp') or int(time.time() * 1000)
         return await e2ee_listener.actions.mark_read(int(target), int(watermark))
     if method == 'sendE2EEMessage':
