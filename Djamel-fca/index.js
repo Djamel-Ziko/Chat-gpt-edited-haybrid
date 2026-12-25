@@ -32,7 +32,7 @@ function startBridge() {
     stdio: ['pipe','pipe','inherit']
   });
   const current = child;
-  current.on('error', error => { if (child !== current) return; loggedIn = false; rejectPending(new Error('تعذر تشغيل جسر fbchat-v2: ' + error.message)); emitter.emit('bridge-error', error); });
+  current.on('error', error => { if (child !== current) return; child = null; loggedIn = false; rejectPending(new Error('تعذر تشغيل جسر fbchat-v2: ' + error.message)); emitter.emit('bridge-error', error); });
   const rl = readline.createInterface({ input: current.stdout });
   rl.on('line', line => {
     let msg; try { msg = JSON.parse(line); } catch { return; }
