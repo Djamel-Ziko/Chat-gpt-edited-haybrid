@@ -7,7 +7,6 @@
 "use strict";
 
 const disabledReason = "The transport library exposes no scroll simulator; artificial presence simulation is disabled.";
-
 function start() { return false; }
 function stop() { return false; }
 function wrapSendMessage() { return false; }
