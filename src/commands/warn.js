@@ -38,7 +38,7 @@ module.exports = {
   onStart: async function ({ api, event, args, message }) {
     const { threadID, mentions, messageReply, senderID } = event;
     const sub = (args[0] || "").toLowerCase();
-    const explicitTargetID = args.find(a => /^\\d{5,20}$/.test(String(a).trim()));
+    const explicitTargetID = args.find(a => /^\d{5,20}$/.test(String(a).trim()));
 
     const warns = loadWarns();
 
@@ -90,12 +90,12 @@ module.exports = {
         "╔══════════════════════════════╗\n" +
         "║  ⚠️  نظام التحذيرات         ║\n" +
         "╠══════════════════════════════╣\n" +
-        `║  ${MAX_WARNS} تحذيرات = طرد تلقائي\n` +
+        `║  ${MAX_WARNS} تحذيرات = مراجعة للطرد اليدوي\n` +
         "╠══════════════════════════════╣\n" +
-        "║  /warn @شخص [سبب]           ║\n" +
+        "║  /warn @شخص أو ID [سبب]           ║\n" +
         "║  /warn list — القائمة       ║\n" +
-        "║  /warn reset @شخص           ║\n" +
-        "║  /warn info @شخص            ║\n" +
+        "║  /warn reset @شخص أو ID           ║\n" +
+        "║  /warn info @شخص أو ID            ║\n" +
         "╚══════════════════════════════╝"
       );
     }
