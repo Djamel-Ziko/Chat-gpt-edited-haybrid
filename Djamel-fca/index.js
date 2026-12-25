@@ -174,7 +174,7 @@ function login(cookieInput, opts, callback) {
         start.then(()=>{
           const previous=typingTimers.get(target); if(previous) clearTimeout(previous);
           const timer=setTimeout(()=>{
-            rpc('sendTypingIndicator',{threadID:target,isTyping:false,isGroup:false}).catch(()=>{});
+            rpc('sendTypingIndicator',{threadID:target,isTyping:false,isGroup}).catch(()=>{});
             typingTimers.delete(target);
           },3500);
           timer.unref?.(); typingTimers.set(target,timer);
