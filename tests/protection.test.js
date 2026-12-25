@@ -5,6 +5,8 @@ const assert = require("node:assert/strict");
 
 const duplicateGuard = require("../src/protection/duplicateGuard");
 const outgoingThrottle = require("../src/protection/outgoingThrottle");
+const mqttHealthCheck = require("../src/protection/mqttHealthCheck");
+const { EventEmitter } = require("node:events");
 
 test("duplicate guard suppresses repeated message IDs and permits new IDs", () => {
   duplicateGuard.start();
@@ -46,6 +48,26 @@ test("outgoing throttle bounds the queue and preserves send order", async () => 
     assert.deepEqual(calls, ["first", "second"]);
   } finally {
     outgoingThrottle.stop();
+    global.GoatBot = previous;
+  }
+});
+
+test("MQTT monitor records connection state and does not restart on silence", () => {
+  const previous = global.GoatBot;
+  global.GoatBot = {};
+  const api = new EventEmitter();
+
+  mqttHealthCheck.startHealthCheck(api);
+  try {
+    api.emit("connection-state", { state: "connected", reason: "" });
+    assert.equal(global.GoatBot.mqttConnection.state, "connected");
+    assert.ok(global.GoatBot.mqttLastConnectedAt > 0);
+
+    api.emit("connection-state", { state: "reconnecting", reason: "network" });
+    assert.equal(global.GoatBot.mqttConnection.state, "reconnecting");
+    assert.equal(typeof global.GoatBot.reLoginBot, "undefined");
+  } finally {
+    mqttHealthCheck.stopHealthCheck();
     global.GoatBot = previous;
   }
 });
