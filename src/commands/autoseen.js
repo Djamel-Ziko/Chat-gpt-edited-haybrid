@@ -27,7 +27,7 @@ module.exports = {
     countDown: 5,
     role: 2,
     category: "system",
-    description: "تفعيل رؤية الرسائل تلقائياً في جميع المحادثات",
+    description: "تفعيل إيصالات القراءة تلقائياً في المحادثات العادية (غير E2EE)",
     guide: { en: "{pn} on|off|status" }
   },
 
@@ -61,6 +61,7 @@ module.exports = {
   onEvent: async function ({ api, event }) {
     try {
       if (event.type !== "message" && event.type !== "message_reply") return;
+      if (event.isE2EE || String(event.threadID || "").includes("@")) return;
       const data = loadData();
       if (!data.enabled) return;
       if (String(event.senderID) === String(global.GoatBot?.botID)) return;
