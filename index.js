@@ -24,7 +24,7 @@ function start() {
   log("تشغيل DAVID…");
   const proc = spawn(process.execPath, ["--max-old-space-size=400", path.join(__dirname, "David.js")], { stdio: "inherit", env: { ...process.env } });
   child = proc; let settled = false;
-  const failed = reason => { if (settled || stopping) return; settled = true; scheduleRestart(reason, false); };
+  const failed = reason => { if (settled || stopping) return; settled = true; if (child === proc) child = null; scheduleRestart(reason, false); };
   proc.once("error", error => failed("خطأ تشغيل العملية: " + error.message));
   proc.once("exit", (code, signal) => {
     if (stableTimer) { clearTimeout(stableTimer); stableTimer = null; }

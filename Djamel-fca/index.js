@@ -19,7 +19,8 @@ const messageContexts = new Map();
 const typingTimers = new Map();
 const ROOT = path.resolve(__dirname, '..');
 const PYTHON = process.env.PYTHON || 'python3';
-const RPC_TIMEOUT_MS = Math.max(10000, Number(process.env.FBCHAT_RPC_TIMEOUT_MS || 90000));
+const RPC_TIMEOUT_CONFIG = Number(process.env.FBCHAT_RPC_TIMEOUT_MS || 90000);
+const RPC_TIMEOUT_MS = Number.isFinite(RPC_TIMEOUT_CONFIG) && RPC_TIMEOUT_CONFIG >= 10000 ? Math.min(RPC_TIMEOUT_CONFIG, 300000) : 90000;
 function rejectPending(error) {
   for (const [id, item] of pending) { clearTimeout(item.timer); item.reject(error); pending.delete(id); }
 }
