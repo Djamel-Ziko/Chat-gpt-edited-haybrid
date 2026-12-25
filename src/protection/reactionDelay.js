@@ -7,7 +7,6 @@
 "use strict";
 
 const disabledReason = "Artificial reaction delays are not implemented; normal send throttling is handled centrally.";
-
 function start() { return false; }
 function stop() { return false; }
 function wrapSendMessage() { return false; }
