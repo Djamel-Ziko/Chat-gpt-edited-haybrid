@@ -116,9 +116,16 @@ async function onEventCmds(api, event, commands) {
   {
     const allCmds = commands || global.GoatBot?.commands;
     if (allCmds) {
+      // Aliases point to the same command object in the loader map. Dispatch
+      // each event hook once per command, not once per alias.
+      const dispatched = new Set();
       for (const [, cmd] of allCmds) {
+        if (!cmd || dispatched.has(cmd)) continue;
+        dispatched.add(cmd);
         if (typeof cmd.onEvent === "function") {
-          try { await cmd.onEvent({ api, event, message: buildMessage(api, event) }); } catch (_) {}
+          try { await cmd.onEvent({ api, event, message: buildMessage(api, event) }); } catch (error) {
+            global.log?.warn?.("EVENT_CMD", error?.message || String(error));
+          }
         }
       }
     }
