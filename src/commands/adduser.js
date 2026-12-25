@@ -1,7 +1,8 @@
 /**
  * DAVID V1 — /adduser — إضافة عضو للغروب
- * Copyright © 2025 DJAMEL
- * Ported from WHITE-V3 & adapted for DAVID engine
+ * Uses the Djamel-fca compatibility API. The current fbchat-v2 bridge
+ * deliberately reports participant-add as unsupported; never claim success
+ * or try undocumented/private endpoints.
  */
 "use strict";
 
@@ -9,72 +10,70 @@ module.exports = {
   config: {
     name: "adduser",
     aliases: ["add", "إضافة", "اضافة"],
-    version: "2.0",
+    version: "2.1",
     author: "DJAMEL",
     countDown: 5,
     role: 2,
     category: "management",
-    description: "إضافة عضو للغروب عبر ID أو رابط فيسبوك",
+    description: "التحقق من دعم إضافة عضو للمجموعة عبر طبقة fbchat-v2",
     guide: {
-      en: "{pn} [ID]\n{pn} [facebook.com/profile.php?id=123456789]\n{pn} [ID1] [ID2] — إضافة متعددة"
+      en: "{pn} [ID] — check/attempt a supported participant-add operation"
     }
   },
 
   onStart: async function ({ api, event, args, message }) {
-    const { threadID } = event;
-
     if (!args.length) {
       return message.reply(
-        "╔═══════════════════════════════╗\n" +
-        "║  ➕  إضافة عضو للغروب        ║\n" +
-        "╠═══════════════════════════════╣\n" +
-        "║  /adduser [ID]                ║\n" +
-        "║  /adduser [facebook URL]      ║\n" +
-        "║  /adduser [ID1] [ID2] ...     ║\n" +
-        "╠═══════════════════════════════╣\n" +
-        "║  مثال: /adduser 100012345678  ║\n" +
-        "╚═══════════════════════════════╝"
+        "الاستخدام: /adduser [Facebook UID]\n" +
+        "ملاحظة: إضافة الأعضاء غير متاحة حالياً في واجهة fbchat-v2 المضمّنة."
       );
     }
 
-    function extractID(text) {
-      const m1 = text.match(/profile\.php\?id=(\d+)/i);
-      if (m1) return m1[1];
-      const m2 = text.match(/(?:facebook|fb)\.com\/(\d+)/i);
-      if (m2) return m2[1];
-      if (/^\d{5,20}$/.test(text.trim())) return text.trim();
-      return null;
+    const ids = [...new Set(args.map(raw => {
+      const value = String(raw || "").trim();
+      const profile = value.match(/[?&]id=(\\d{5,20})/i);
+      const numericPath = value.match(/facebook\\.com\\/(\\d{5,20})(?:[/?#]|$)/i);
+      if (/^\\d{5,20}$/.test(value)) return value;
+      return profile?.[1] || numericPath?.[1] || null;
+    }).filter(Boolean))];
+
+    if (!ids.length) {
+      return message.reply("لم أتمكن من استخراج UID صالح. أرسل رقماً أو رابط profile.php?id=UID.");
     }
 
-    const ids = args.map(a => extractID(a)).filter(Boolean);
-    if (!ids.length) return message.reply("❌ لم أتمكن من استخراج ID صالح. تأكد من كتابة ID رقمي أو رابط فيسبوك.");
+    if (typeof api?.addUserToGroup !== "function") {
+      return message.reply("هذه النسخة من Djamel-fca لا تعرض addUserToGroup.");
+    }
 
-    message.react("⏳", event.messageID);
-    let done = [], fail = [];
-
+    message.react?.("⏳", event.messageID);
+    const results = [];
     for (const uid of ids) {
       try {
-        await new Promise((res, rej) =>
-          api.addUserToGroup(uid, threadID, (e) => e ? rej(e) : res())
-        );
-        done.push(uid);
-      } catch (e) {
-        fail.push({ uid, reason: e.message?.slice(0, 40) || "خطأ غير معروف" });
+        await new Promise((resolve, reject) => {
+          let settled = false;
+          const timer = setTimeout(() => {
+            if (!settled) { settled = true; reject(new Error("انتهت مهلة العملية")); }
+          }, 12000);
+          const done = error => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            error ? reject(error) : resolve();
+          };
+          try {
+            const result = api.addUserToGroup(uid, String(event.threadID), done);
+            if (result && typeof result.then === "function") result.then(() => done(), done);
+          } catch (error) { done(error); }
+        });
+        results.push(uid + ": أُبلغ عن النجاح من طبقة النقل");
+      } catch (error) {
+        results.push(uid + ": " + String(error?.message || error).slice(0, 180));
       }
     }
-
-    message.react(done.length ? "✅" : "❌", event.messageID);
-
-    const lines = ["╔══════════════════════════════╗"];
-    if (done.length) {
-      lines.push(`║  ✅ تم إضافة ${done.length} عضو بنجاح`);
-      for (const uid of done) lines.push(`║     • ${uid}`);
-    }
-    if (fail.length) {
-      lines.push(`║  ❌ فشل إضافة ${fail.length} عضو`);
-      for (const f of fail) lines.push(`║     • ${f.uid}: ${f.reason}`);
-    }
-    lines.push("╚══════════════════════════════╝");
-    return message.reply(lines.join("\n"));
+    message.react?.("ℹ️", event.messageID);
+    return message.reply(
+      "نتيجة /adduser:\n" + results.join("\n") +
+      "\n\nفي الجسر الحالي، addUserToGroup غير مدعوم عمداً؛ لذلك ستظهر رسالة عدم الدعم ولن تتم إضافة أي عضو. استخدم دعوة Messenger الرسمية بدلاً من محاولة API غير موثقة."
+    );
   }
 };
