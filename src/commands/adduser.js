@@ -31,9 +31,9 @@ module.exports = {
 
     const ids = [...new Set(args.map(raw => {
       const value = String(raw || "").trim();
-      const profile = value.match(/[?&]id=(\\d{5,20})/i);
-      const numericPath = value.match(/facebook\\.com\\/(\\d{5,20})(?:[/?#]|$)/i);
-      if (/^\\d{5,20}$/.test(value)) return value;
+      const profile = value.match(/[?&]id=(\d{5,20})/i);
+      const numericPath = value.match(/facebook\.com\\/(\d{5,20})(?:[/?#]|$)/i);
+      if (/^\d{5,20}$/.test(value)) return value;
       return profile?.[1] || numericPath?.[1] || null;
     }).filter(Boolean))];
 
