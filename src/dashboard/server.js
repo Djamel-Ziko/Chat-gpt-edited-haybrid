@@ -76,7 +76,7 @@ function validToken(tok) {
 // supplied through the deployment environment. Never ship a default password.
 function getDashPwd() {
   const value = process.env.DASHBOARD_PASSWORD;
-  return typeof value === "string" && value.length >= 12 ? value : null;
+  return typeof value === "string" && value.length >= 9 ? value : null;
 }
 function passwordMatches(supplied, configured) {
   if (!configured || typeof supplied !== "string") return false;
@@ -195,7 +195,7 @@ function startDashboard(port = 5000) {
         ok: false,
         error: configuredPassword
           ? "كلمة السر خاطئة"
-          : "لوحة التحكم معطلة حتى تضبط DASHBOARD_PASSWORD (12 حرفاً على الأقل) في إعدادات الخدمة."
+          : "لوحة التحكم معطلة حتى تضبط DASHBOARD_PASSWORD (9 أحرف على الأقل) في إعدادات الخدمة."
       });
     }
   });
