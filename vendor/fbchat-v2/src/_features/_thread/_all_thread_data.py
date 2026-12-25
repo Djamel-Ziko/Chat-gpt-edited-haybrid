@@ -133,16 +133,47 @@ def _thread_list(nodes: object) -> dict[str, Any]:
     }
 
 
-def _build_form(dataFB: dict[str, Any]) -> dict[str, Any]:
+def _normalize_thread_query(
+    limit: int = 50,
+    before: str | int | None = None,
+    tags: list[str] | tuple[str, ...] | None = None,
+) -> tuple[int, str | None, list[str]]:
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 50:
+        raise ValueError("limit phải là số nguyên từ 1 đến 50.")
+    if before is not None:
+        before = str(before).strip()
+        if not before or len(before) > 128 or any(ord(ch) < 32 for ch in before):
+            raise ValueError("before cursor không hợp lệ.")
+    if tags is None:
+        normalized_tags = ["INBOX"]
+    elif (
+        not isinstance(tags, (list, tuple))
+        or not tags
+        or any(not isinstance(tag, str) or not tag.strip() for tag in tags)
+    ):
+        raise ValueError("tags phải là danh sách không فارغة من النصوص.")
+    else:
+        normalized_tags = [tag.strip() for tag in tags]
+    return limit, before, normalized_tags
+
+
+def _build_form(
+    dataFB: dict[str, Any],
+    *,
+    limit: int = 50,
+    before: str | int | None = None,
+    tags: list[str] | tuple[str, ...] | None = None,
+) -> dict[str, Any]:
+    limit, before, tags = _normalize_thread_query(limit, before, tags)
     data_form = formAll(dataFB, requireGraphql=False)
     data_form["queries"] = json.dumps(
         {
             "o0": {
                 "doc_id": "3336396659757871",
                 "query_params": {
-                    "limit": 50,
-                    "before": None,
-                    "tags": ["INBOX"],
+                    "limit": limit,
+                    "before": before,
+                    "tags": tags,
                     "includeDeliveryReceipts": False,
                     "includeSeqID": True,
                 },
@@ -153,19 +184,37 @@ def _build_form(dataFB: dict[str, Any]) -> dict[str, Any]:
     return data_form
 
 
-def _request_args(dataFB: dict[str, Any]) -> dict[str, Any]:
-    args = mainRequests(_URL, _build_form(dataFB), dataFB["cookieFacebook"])
+def _request_args(
+    dataFB: dict[str, Any],
+    *,
+    limit: int = 50,
+    before: str | int | None = None,
+    tags: list[str] | tuple[str, ...] | None = None,
+) -> dict[str, Any]:
+    args = mainRequests(
+        _URL,
+        _build_form(dataFB, limit=limit, before=before, tags=tags),
+        dataFB["cookieFacebook"],
+    )
     args["_read_only"] = True  # GraphQL batch này chỉ đọc danh sách thread.
     return args
 
 
 def _post_graphqlbatch(
-    dataFB: dict[str, Any], client: httpx.Client | None = None
+    dataFB: dict[str, Any],
+    client: httpx.Client | None = None,
+    *,
+    limit: int = 50,
+    before: str | int | None = None,
+    tags: list[str] | tuple[str, ...] | None = None,
 ) -> httpx.Response:
     last_error: httpx.HTTPError | None = None
     for attempt in range(GRAPHQLBATCH_RETRIES + 1):
         try:
-            response = send_request(_request_args(dataFB), client=client)
+            response = send_request(
+                _request_args(dataFB, limit=limit, before=before, tags=tags),
+                client=client,
+            )
             response.raise_for_status()
             return response
         except (httpx.TimeoutException, httpx.NetworkError) as error:
@@ -177,12 +226,20 @@ def _post_graphqlbatch(
 
 
 async def _post_graphqlbatch_async(
-    dataFB: dict[str, Any], client: httpx.AsyncClient | None = None
+    dataFB: dict[str, Any],
+    client: httpx.AsyncClient | None = None,
+    *,
+    limit: int = 50,
+    before: str | int | None = None,
+    tags: list[str] | tuple[str, ...] | None = None,
 ) -> httpx.Response:
     last_error: httpx.HTTPError | None = None
     for attempt in range(GRAPHQLBATCH_RETRIES + 1):
         try:
-            response = await send_request_async(_request_args(dataFB), client=client)
+            response = await send_request_async(
+                _request_args(dataFB, limit=limit, before=before, tags=tags),
+                client=client,
+            )
             response.raise_for_status()
             return response
         except (httpx.TimeoutException, httpx.NetworkError) as error:
@@ -207,19 +264,33 @@ def _build_result(response: httpx.Response, elapsed: float) -> dict[str, Any]:
 
 
 def func_blocking(
-    dataFB: dict[str, Any], *, client: httpx.Client | None = None
+    dataFB: dict[str, Any],
+    *,
+    client: httpx.Client | None = None,
+    limit: int = 50,
+    before: str | int | None = None,
+    tags: list[str] | tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     """Blocking entrypoint dùng chung request builder và response parser."""
     started = time.perf_counter()
-    response = _post_graphqlbatch(dataFB, client)
+    response = _post_graphqlbatch(
+        dataFB, client, limit=limit, before=before, tags=tags
+    )
     return _build_result(response, time.perf_counter() - started)
 
 
 async def func(
-    dataFB: dict[str, Any], *, client: httpx.AsyncClient | None = None
+    dataFB: dict[str, Any],
+    *,
+    client: httpx.AsyncClient | None = None,
+    limit: int = 50,
+    before: str | int | None = None,
+    tags: list[str] | tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     started = time.perf_counter()
-    response = await _post_graphqlbatch_async(dataFB, client)
+    response = await _post_graphqlbatch_async(
+        dataFB, client, limit=limit, before=before, tags=tags
+    )
     return _build_result(response, time.perf_counter() - started)
 
 
