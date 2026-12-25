@@ -40,6 +40,7 @@ module.exports = {
     const botAdmin = String(event.senderID);
 
     let done = 0, fail = 0;
+    let lastError = "";
     for (const uid of targets) {
       if (String(uid) === botID) { fail++; continue; }
       if (String(uid) === botAdmin) { fail++; continue; }
@@ -48,7 +49,7 @@ module.exports = {
           api.removeUserFromGroup(String(uid), threadID, (e) => e ? rej(e) : res())
         );
         done++;
-      } catch (_) { fail++; }
+      } catch (error) { fail++; lastError = error?.message || String(error); }
     }
 
     if (done > 0) {
@@ -63,7 +64,8 @@ module.exports = {
         "╔═══════════════════════════╗\n" +
         "║  ❌ فشل الطرد             ║\n" +
         "╠═══════════════════════════╣\n" +
-        "║  تأكد من أن البوت أدمن   ║\n" +
+        "║  العملية غير مدعومة حالياً في FB Chat V2 ║\n" +
+        `║  ${String(lastError).slice(0, 36)}\n` +
         "╚═══════════════════════════╝"
       );
     }
