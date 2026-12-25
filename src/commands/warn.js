@@ -29,15 +29,16 @@ module.exports = {
     countDown: 5,
     role: 2,
     category: "management",
-    description: `تحذير الأعضاء — عند ${MAX_WARNS} تحذيرات يُطرد تلقائياً`,
+    description: `تسجيل تحذيرات الأعضاء؛ الطرد التلقائي يتطلب واجهة إزالة أعضاء مدعومة`,
     guide: {
-      en: "{pn} @tag [سبب] — تحذير\n{pn} list — القائمة\n{pn} reset @tag — إعادة تعيين\n{pn} info @tag — معلومات"
+      en: "{pn} @tag أو ID [سبب] — تحذير\n{pn} list — القائمة\n{pn} reset @tag أو ID — إعادة تعيين\n{pn} info @tag أو ID — معلومات"
     }
   },
 
   onStart: async function ({ api, event, args, message }) {
     const { threadID, mentions, messageReply, senderID } = event;
     const sub = (args[0] || "").toLowerCase();
+    const explicitTargetID = args.find(a => /^\\d{5,20}$/.test(String(a).trim()));
 
     const warns = loadWarns();
 
@@ -57,7 +58,7 @@ module.exports = {
     // ── إعادة تعيين ────────────────────────────────────────────────────────
     if (sub === "reset" || sub === "تعيين") {
       const tagIDs = Object.keys(mentions || {});
-      const rid = tagIDs[0] || messageReply?.senderID;
+      const rid = tagIDs[0] || messageReply?.senderID || explicitTargetID;
       if (!rid) return message.reply("❌ حدد الشخص بـ @tag أو رد على رسالته.");
       const key = getKey(threadID, rid);
       delete warns[key];
@@ -68,7 +69,7 @@ module.exports = {
     // ── معلومات شخص ────────────────────────────────────────────────────────
     if (sub === "info" || sub === "معلومات") {
       const tagIDs = Object.keys(mentions || {});
-      const rid = tagIDs[0] || messageReply?.senderID || senderID;
+      const rid = tagIDs[0] || messageReply?.senderID || explicitTargetID || senderID;
       const key  = getKey(threadID, rid);
       const data = warns[key];
       if (!data) return message.reply(`ℹ️ ${rid}: لا يوجد تحذيرات.`);
@@ -83,7 +84,7 @@ module.exports = {
 
     // ── تحذير شخص ─────────────────────────────────────────────────────────
     const tagIDs = Object.keys(mentions || {});
-    const targetID = tagIDs[0] || messageReply?.senderID;
+    const targetID = tagIDs[0] || messageReply?.senderID || explicitTargetID;
     if (!targetID) {
       return message.reply(
         "╔══════════════════════════════╗\n" +
@@ -100,7 +101,7 @@ module.exports = {
     }
 
     // حذف الاسم المُذكَر من args
-    const reason = args.filter(a => !a.startsWith("@")).slice(sub === "warn" ? 1 : 0).join(" ") || "لا يوجد سبب";
+    const reason = args.filter(a => a !== explicitTargetID && !a.startsWith("@")).join(" ") || "لا يوجد سبب";
 
     const key  = getKey(threadID, targetID);
     if (!warns[key]) warns[key] = { count: 0, history: [] };
@@ -130,7 +131,7 @@ module.exports = {
         delete warns[key];
         saveWarns(warns);
       } catch (_) {
-        message.reply("⚠️ فشل الطرد التلقائي — تأكد من أن البوت أدمن.");
+        message.reply("⚠️ تم تسجيل التحذير، لكن واجهة FB Chat V2 الحالية لا توفر الطرد التلقائي للأعضاء. أزل العضو يدوياً إن لزم.");
       }
     } else {
       return message.reply(
