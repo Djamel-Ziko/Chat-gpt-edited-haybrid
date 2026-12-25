@@ -7,7 +7,6 @@
 "use strict";
 
 const disabledReason = "Detection-evasion behavior is intentionally not implemented.";
-
 function start() { return false; }
 function stop() { return false; }
 function wrapSendMessage() { return false; }
