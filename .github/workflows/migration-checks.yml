@@ -40,3 +40,10 @@ jobs:
         run: python -m compileall -q fbchat_bridge.py vendor/fbchat-v2/src
       - name: Test FB Chat V2 thread API
         run: pytest -q vendor/fbchat-v2/tests/test_thread_responses.py vendor/fbchat-v2/tests/test_thread_query_params.py
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production image
+        run: docker build --tag david-hybrid-migration-check .
