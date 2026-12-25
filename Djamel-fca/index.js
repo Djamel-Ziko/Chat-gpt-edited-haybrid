@@ -164,11 +164,17 @@ function login(cookieInput, opts, callback) {
       listen:(cb)=>api.listenMqtt(cb),
       sendTypingIndicator:(threadID,cb)=>{
         const target=String(threadID);
-        const start=rpc('sendTypingIndicator',{threadID:target,isTyping:true});
+        const start=(async()=>{
+          let isGroup=false;
+          if(!target.includes('@')) {
+            try { const info=await getThreadInfoCached(target); isGroup=Boolean(info?.isGroup); } catch (_) {}
+          }
+          return rpc('sendTypingIndicator',{threadID:target,isTyping:true,isGroup});
+        })();
         start.then(()=>{
           const previous=typingTimers.get(target); if(previous) clearTimeout(previous);
           const timer=setTimeout(()=>{
-            rpc('sendTypingIndicator',{threadID:target,isTyping:false}).catch(()=>{});
+            rpc('sendTypingIndicator',{threadID:target,isTyping:false,isGroup:false}).catch(()=>{});
             typingTimers.delete(target);
           },3500);
           timer.unref?.(); typingTimers.set(target,timer);
