@@ -151,7 +151,7 @@ def _normalize_thread_query(
         or not tags
         or any(not isinstance(tag, str) or not tag.strip() for tag in tags)
     ):
-        raise ValueError("tags phải là danh sách không فارغة من النصوص.")
+        raise ValueError("tags phải là danh sách chuỗi không rỗng.")
     else:
         normalized_tags = [tag.strip() for tag in tags]
     return limit, before, normalized_tags
