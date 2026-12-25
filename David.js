@@ -130,6 +130,8 @@ function onEvent(api, event) {
         _threadContextCache.set(String(event.threadID), { ts: Date.now(), info });
         event.participantIDs = info.participantIDs || [];
         event.adminIDs = info.adminIDs || [];
+        event.isGroup = Boolean(info.isGroup);
+        event.threadName = info.name || info.threadName || event.threadName;
       }
       dispatch();
     });
