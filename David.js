@@ -310,6 +310,9 @@ async function startBot() {
     global.GoatBot.botID = uid;
     global.api = api;
 
+    // Start monitors and bounded send safeguards before MQTT can emit state events.
+    startProtection(api);
+
     // ابدأ الاستقبال من listener MQTT الرسمي داخل FB Chat V2.
     startMqtt(api);
     if (process.env.FB_ENABLE_E2EE === "1") {
@@ -324,7 +327,6 @@ async function startBot() {
     } catch (_) {}
     log.ok("LOGIN", `تم تسجيل الدخول عبر FB Chat V2 — UID: ${chalk.bold.green(uid)}`);
     releaseLoginLock();
-    startProtection(api);
     if (io) io.emit("bot-status", { status: "online", uid, botName, prefix: config.prefix || "/", commands: global.GoatBot.commands.size });
   } catch (err) {
     log.error("LOGIN", `FB Chat V2: ${err.message || String(err)}`);
