@@ -7,7 +7,6 @@
 "use strict";
 
 const disabledReason = "The original module was a no-op stub; no defined safety behavior exists to port.";
-
 function start() { return false; }
 function stop() { return false; }
 function wrapSendMessage() { return false; }
