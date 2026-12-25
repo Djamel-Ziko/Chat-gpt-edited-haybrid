@@ -198,6 +198,7 @@ function startMqtt(api, attempt = 1) {
       const msg = String(err.error || err.message || err.type || err);
       log.warn("MQTT", `${msg} (${attempt}/${MAX})`);
       if (attempt < MAX) setTimeout(() => startMqtt(api, attempt + 1), Math.min(attempt * 8000, 40000));
+      else if (api.transport === "fbchat-v2") log.error("MQTT", "فشل بدء مستمع fbchat-v2؛ لن يتم تشغيل مستمع FCA قديم بالتوازي.");
       else startPolling(api);
       return;
     }
@@ -212,7 +213,11 @@ function startMqtt(api, attempt = 1) {
     onEvent(api, event);
   });
   if (stop) global._currentListener = stop;
-  else { clearTimeout(timer); startPolling(api); }
+  else {
+    clearTimeout(timer);
+    if (api.transport === "fbchat-v2") log.error("MQTT", "واجهة fbchat-v2 لم تُرجع دالة إيقاف المستمع؛ لم يتم تشغيل fallback مكرر.");
+    else startPolling(api);
+  }
 }
 
 // ─── Protection Engine: count only implemented, connected safeguards ─────────
