@@ -72,17 +72,15 @@ function validToken(tok) {
   if (Date.now() > exp) { _tokens.delete(tok); return false; }
   return true;
 }
-// Environment secret takes precedence. The config fallback is intentionally
-// supported for single-owner test deployments; do not use a weak password on a
-// public dashboard. Keep config.json private or replace this value before sharing.
+// config.json is the primary dashboard password source. Render's environment
+// variable is only a fallback when the config value is absent.
 function getDashPwd() {
-  let value = process.env.DASHBOARD_PASSWORD;
-  if (!value) {
-    try {
-      const localConfig = fs.readJsonSync(CONFIG_PATH);
-      value = localConfig?.dashboard?.password;
-    } catch (_) {}
-  }
+  let value;
+  try {
+    const localConfig = fs.readJsonSync(CONFIG_PATH);
+    value = localConfig?.dashboard?.password;
+  } catch (_) {}
+  if (!value) value = process.env.DASHBOARD_PASSWORD;
   return typeof value === "string" && value.length >= 9 ? value : null;
 }
 function passwordMatches(supplied, configured) {
