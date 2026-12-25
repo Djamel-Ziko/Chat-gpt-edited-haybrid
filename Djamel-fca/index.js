@@ -19,6 +19,11 @@ const messageContexts = new Map();
 const typingTimers = new Map();
 const ROOT = path.resolve(__dirname, '..');
 const PYTHON = process.env.PYTHON || 'python3';
+const RPC_TIMEOUT_CONFIG = Number(process.env.FBCHAT_RPC_TIMEOUT_MS || 90000);
+const RPC_TIMEOUT_MS = Number.isFinite(RPC_TIMEOUT_CONFIG) && RPC_TIMEOUT_CONFIG >= 10000 ? Math.min(RPC_TIMEOUT_CONFIG, 300000) : 90000;
+function rejectPending(error) {
+  for (const [id, item] of pending) { clearTimeout(item.timer); item.reject(error); pending.delete(id); }
+}
 
 function startBridge() {
   if (child && child.exitCode === null) return;
@@ -26,26 +31,38 @@ function startBridge() {
     cwd: ROOT, env: { ...process.env, PYTHONPATH: path.join(ROOT,'vendor','fbchat-v2','build') },
     stdio: ['pipe','pipe','inherit']
   });
-  const rl = readline.createInterface({ input: child.stdout });
+  const current = child;
+  current.on('error', error => { if (child !== current) return; child = null; loggedIn = false; rejectPending(new Error('تعذر تشغيل جسر fbchat-v2: ' + error.message)); emitter.emit('bridge-error', error); });
+  const rl = readline.createInterface({ input: current.stdout });
   rl.on('line', line => {
     let msg; try { msg = JSON.parse(line); } catch { return; }
     if (msg.event) { emitter.emit(msg.event, msg.data); return; }
     const p = pending.get(msg.id); if (!p) return;
-    pending.delete(msg.id);
+    pending.delete(msg.id); clearTimeout(p.timer);
     msg.ok ? p.resolve(msg.result) : p.reject(new Error(msg.error || 'fbchat-v2 error'));
   });
-  child.on('exit', code => {
+  current.on('exit', code => {
+    if (child !== current) return;
     loggedIn = false;
-    for (const p of pending.values()) p.reject(new Error(`fbchat-v2 bridge exited (${code})`));
-    pending.clear(); emitter.emit('bridge-exit', code);
+    rejectPending(new Error('fbchat-v2 bridge exited (' + code + ')'));
+    emitter.emit('bridge-exit', code);
   });
 }
 function rpc(method, args = {}) {
   startBridge();
   const id = ++seq;
-  return new Promise((resolve,reject) => {
-    pending.set(id,{resolve,reject});
-    child.stdin.write(JSON.stringify({id,method,args})+'\n');
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { pending.delete(id); reject(new Error('fbchat-v2 RPC timeout: ' + method)); }, RPC_TIMEOUT_MS);
+    if (timer.unref) timer.unref();
+    pending.set(id, { resolve, reject, timer });
+    try {
+      child.stdin.write(JSON.stringify({ id, method, args }) + '\n', error => {
+        if (!error) return;
+        const item = pending.get(id);
+        if (!item) return;
+        pending.delete(id); clearTimeout(item.timer); reject(error);
+      });
+    } catch (error) { pending.delete(id); clearTimeout(timer); reject(error); }
   });
 }
 function callbackify(promise, cb) {

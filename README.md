@@ -11,6 +11,10 @@
 - إعداد `FB_COOKIES` أو `FB_EMAIL` و`FB_PASSWORD`، ثم `npm start`.
 - E2EE يستخدم Go bridge المرفق مع FB Chat V2؛ إعداد Docker يبنيه من المصدر.
 
+## AddLock queue
+
+`/addlock` now manages a durable, consent-based invitation queue (`add`, `next`, `done`, `on`, `off`, `status`, `list`, `clear`). The current vendored fbchat-v2 transport does not expose a supported group-member invitation API and does not forward group membership log events, so the bot does not auto-add accounts or claim that it does. A group admin must send the Messenger invitation manually after confirming the person has opted in. Queue data is written under `DAVID_DATABASE_DIR` (ephemeral on Render Free unless an external persistent store is configured).
+
 ## Render Free
 
 ملف `render.yaml` مضبوط على **Free** ولا يطلب قرصاً دائماً أو خطة مدفوعة.

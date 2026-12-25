@@ -17,5 +17,6 @@ function check(key, max, windowMs) {
 }
 function setWarned(key) { try { if (store.has(key)) store.get(key).w = true; } catch (_) {} }
 function reset(key)     { store.delete(key); }
-setInterval(() => { try { const n = Date.now(); for (const [k,v] of store) { v.e = v.e.filter(t => n-t < 300000); if (!v.e.length) store.delete(k); } } catch (_) {} }, 5*60*1000);
+const cleanupTimer = setInterval(() => { try { const n = Date.now(); for (const [k,v] of store) { v.e = v.e.filter(t => n-t < 300000); if (!v.e.length) store.delete(k); } } catch (_) {} }, 5*60*1000);
+cleanupTimer.unref?.();
 module.exports = { check, setWarned, reset };
