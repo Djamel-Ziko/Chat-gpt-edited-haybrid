@@ -7,7 +7,6 @@
 "use strict";
 
 const disabledReason = "Read receipts are controlled by the explicit autoseen command for supported normal threads.";
-
 function start() { return false; }
 function stop() { return false; }
 function wrapSendMessage() { return false; }
