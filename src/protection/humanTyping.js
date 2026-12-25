@@ -7,7 +7,6 @@
 "use strict";
 
 const disabledReason = "Typing indicators are exposed by Djamel-fca; automatic human-like simulation is not enabled.";
-
 function start() { return false; }
 function stop() { return false; }
 function wrapSendMessage() { return false; }
